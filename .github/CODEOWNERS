@@ -1,0 +1,4 @@
+* @Ziggiyzoo
+# Dependabot-managed manifests have no owner, so its PRs need only the workflow approval.
+/package.json
+/package-lock.json

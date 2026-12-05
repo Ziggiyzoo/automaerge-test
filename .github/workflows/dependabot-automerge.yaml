@@ -1,0 +1,32 @@
+name: dependabot-automerge
+on: pull_request
+permissions: {}
+jobs:
+  automerge:
+    # Actor check skips runs triggered by anyone else pushing to a Dependabot branch.
+    if: github.event.pull_request.user.login == 'dependabot[bot]' && github.actor == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    steps:
+      # Base ref, not the PR head: the classifier must come from main.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      - id: classify
+        run: echo "type=$(scripts/classify-pr.sh "$GITHUB_EVENT_PATH")" >> "$GITHUB_OUTPUT"
+      - name: Approve and enable auto-merge (patch and minor only)
+        if: steps.classify.outputs.type == 'patch' || steps.classify.outputs.type == 'minor'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: |
+          gh pr review --approve "$PR_URL"
+          gh pr edit --add-label auto-merge "$PR_URL"
+          gh pr merge --auto --squash "$PR_URL"
+      - name: Report skipped
+        if: steps.classify.outputs.type != 'patch' && steps.classify.outputs.type != 'minor'
+        run: echo "Not auto-merging: update type is ${{ steps.classify.outputs.type }}"
